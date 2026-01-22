@@ -1,0 +1,179 @@
+﻿@page "/tickets"
+@rendermode InteractiveServer
+@using Microsoft.EntityFrameworkCore
+@using Tisup.Data
+@using Tisup.Models
+@inject ApplicationDbContext _context
+
+<PageTitle>Tickets</PageTitle>
+
+<h1>Gestión de Tickets</h1>
+
+<table class="table table-striped">
+    <thead>
+        <tr>
+            <th>Fecha</th>
+            <th>Título</th>
+            <th>Técnico</th>
+            <th>Estado</th>
+            <th>Editar</th>
+            <th>Eliminar</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var t in TodosTickets)
+        {
+            <tr>
+                <td>@t.FechaCreacion.ToShortDateString()</td>
+                <td>@t.Titulo</td>
+                <td>@t.Empleado?.Nombre</td>
+                <td>@t.Estado?.Nombre</td>
+                <td>
+                    <button @onclick="() => Asignar(t)" class="btn btn-primary">Editar</button>
+                </td>
+                <td>
+                    <button @onclick="() => Eliminar(t)" class="btn bg-warning">Eliminar</button>
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+<div class="card p-3 mt-4">
+    <h4>@(ticket.Id == 0 ? "Nuevo Ticket" : "Editando Ticket")</h4>
+
+    <label>Título</label>
+    <input type="text" @bind-value="ticket.Titulo" class="form-control mb-2" />
+
+    <label>Descripción</label>
+    <textarea @bind="ticket.Descripcion" class="form-control mb-2"></textarea>
+
+    <label>Técnico Asignado</label>
+    <select @bind="ticket.EmpleadoId" class="form-control mb-2">
+        <option value="0">-- Seleccionar --</option>
+        @foreach (var emp in ListaEmpleados)
+        {
+            <option value="@emp.Id">@emp.Nombre (@emp.Area)</option>
+        }
+    </select>
+
+    <label>Estado</label>
+    <select @bind="ticket.EstadoId" class="form-control mb-2">
+        <option value="0">-- Seleccionar --</option>
+        @foreach (var est in ListaEstados)
+        {
+            <option value="@est.Id">@est.Nombre</option>
+        }
+    </select>
+
+    <div class="mt-2">
+        @if (ticket.Id == 0)
+        {
+            <button class="btn btn-success" @onclick="GuardarTicket">Guardar Ticket</button>
+        }
+        else
+        {
+            <button class="btn btn-primary" @onclick="Actualizar">Actualizar Cambios</button>
+            <button class="btn btn-secondary" @onclick="Cancelar">Cancelar</button>
+        }
+    </div>
+
+    @if (!string.IsNullOrEmpty(mensaje))
+    {
+        <div class="alert alert-success mt-3">@mensaje</div>
+    }
+</div>
+
+@code {
+    private Ticket ticket = new Ticket();
+    private List<Ticket> TodosTickets = new List<Ticket>();
+
+    // Listas auxiliares para los desplegables
+    private List<Empleado> ListaEmpleados = new List<Empleado>();
+    private List<Estado> ListaEstados = new List<Estado>();
+
+    private string mensaje = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CargarListas();
+        await Consultar();
+    }
+
+    async Task CargarListas()
+    {
+        ListaEmpleados = await _context.Empleados.ToListAsync();
+        ListaEstados = await _context.Estados.ToListAsync();
+    }
+
+    async Task GuardarTicket()
+    {
+        try
+        {
+            ticket.FechaCreacion = DateTime.Now; // Asignamos fecha al crear
+            _context.Tickets.Add(ticket);
+            await _context.SaveChangesAsync();
+            mensaje = "¡Guardado con éxito!";
+            ticket = new Ticket();
+            await Consultar();
+        }
+        catch (Exception ex)
+        {
+            mensaje = "Error al guardar: " + ex.Message;
+        }
+    }
+
+    async Task Consultar()
+    {
+        TodosTickets = await _context.Tickets
+            .Include(t => t.Empleado)
+            .Include(t => t.Estado)
+            .OrderByDescending(t => t.FechaCreacion)
+            .ToListAsync();
+    }
+
+    void Asignar(Ticket miTicket)
+    {
+        ticket = miTicket;
+    }
+
+    async Task Actualizar()
+    {
+        var DbObjeto = await _context.Tickets.FindAsync(ticket.Id);
+        if (DbObjeto == null)
+            mensaje = "Ticket no encontrado";
+        else
+        {
+            DbObjeto.Titulo = ticket.Titulo;
+            DbObjeto.Descripcion = ticket.Descripcion;
+            DbObjeto.EmpleadoId = ticket.EmpleadoId;
+            DbObjeto.EstadoId = ticket.EstadoId;
+
+            await _context.SaveChangesAsync();
+            mensaje = "Actualizado con éxito";
+            ticket = new Ticket();
+            await Consultar();
+        }
+    }
+
+    void Cancelar()
+    {
+        ticket = new Ticket();
+        mensaje = "";
+    }
+
+    async Task Eliminar(Ticket ticketObj)
+    {
+        try
+        {
+            _context.Tickets.Remove(ticketObj);
+            await _context.SaveChangesAsync();
+            mensaje = "Eliminado con éxito";
+            await Consultar();
+        }
+        catch (Exception ex)
+        {
+            mensaje = "Error al eliminar: " + ex.Message;
+        }
+    }
+}

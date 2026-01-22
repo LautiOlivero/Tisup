@@ -1,0 +1,139 @@
+﻿@page "/Empleados"
+@rendermode InteractiveServer
+@using Microsoft.EntityFrameworkCore
+@using Tisup.Data
+@using Tisup.Models
+@inject ApplicationDbContext _context
+
+<PageTitle>Empleados</PageTitle>
+
+<h1>Gestión de Empleados</h1>
+
+<table class="table table-striped">
+    <thead>
+        <tr>
+            <th>Nombre</th>
+            <th>Area</th>
+            <th>Editar</th>
+            <th>Eliminar</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var p in TodosEmpleados)
+        {
+            <tr>
+                <td>@p.Nombre</td>
+                <td>@p.Area</td>
+                <td>
+                    <button @onclick="() => Asignar(p)" class="btn btn-primary">Editar</button>
+                </td>
+                <td>
+                    <button @onclick="() => Eliminar(p)" class="btn bg-warning">Eliminar</button>
+                </td>
+            </tr>
+        }
+    </tbody> 
+</table>
+
+<div class="card p-3 mt-4">
+    <div class="card p-3 mt-4">
+        <h4>@(empleado.Id == 0 ? "Nuevo Empleado" : "Editando Empleado")</h4>
+
+        <label>Nombre</label>
+        <input type="text" @bind-value="empleado.Nombre" class="form-control mb-2" />
+
+        <label>Area</label>
+        <input type="text" @bind-value="empleado.Area" class="form-control mb-2" />
+
+        <div class="mt-2">
+            @if (empleado.Id == 0)
+            {
+                <button class="btn btn-success" @onclick="GuardarEmpleado">Guardar Empleado</button>
+            }
+            else
+            {
+                <button class="btn btn-primary" @onclick="Actualizar">Actualizar Cambios</button>
+                <button class="btn btn-secondary" @onclick="Cancelar">Cancelar</button>
+            }
+        </div>
+    </div>
+    @if (!string.IsNullOrEmpty(mensaje))
+    {
+        <div class="alert alert-success mt-3">@mensaje</div>
+    }
+</div>
+
+@code {
+    Empleado empleado = new Empleado();
+    Empleado empleadoAsignado = new Empleado();
+    public List<Empleado> TodosEmpleados = new List<Empleado>();
+    string mensaje = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Consultar();
+    }
+
+    async Task GuardarEmpleado()
+    {
+        try
+        {
+            _context.Empleados.Add(empleado);
+            await _context.SaveChangesAsync();
+            mensaje = "¡Guardado con éxito!";
+            empleado = new Empleado(); // Limpia el formulario
+            await Consultar(); // Refresca la tabla automáticamente
+        }
+        catch (Exception ex)
+        {
+            mensaje = "Error al guardar: " + ex.Message;
+        }
+    }
+
+    async Task Consultar()
+    {
+        TodosEmpleados = await _context.Empleados.ToListAsync();
+    }
+
+    void Asignar(Empleado miempleado)
+    {
+        empleado = miempleado;
+    }
+
+    async Task Actualizar()
+    {
+        var DbObjeto = await _context.Empleados.FindAsync(empleado.Id);
+        if (DbObjeto == null)
+            mensaje = "Empleado no encontrado";
+        else
+        {
+            DbObjeto.Nombre = empleado.Nombre;
+            DbObjeto.Area = empleado.Area;
+            await _context.SaveChangesAsync();
+            mensaje = "Actualizado con éxito";
+            empleado = new Empleado();
+            await Consultar();
+        }
+
+    }
+
+    void Cancelar()
+    {
+        mensaje = "";
+    }
+
+    async Task Eliminar(Empleado empleadoObj)
+    {
+        try
+        {          
+            _context.Empleados.Remove(empleadoObj);          
+            await _context.SaveChangesAsync();
+            mensaje = "Eliminado con éxito";
+            await Consultar();
+        }
+        catch (Exception ex)
+        {
+            mensaje = "Error al eliminar: " + ex.Message;
+        }
+    }
+}
